@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1a1a1a">
+<title>江湖小虾米</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#111;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;user-select:none;-webkit-user-select:none}
+  #game{position:fixed;inset:0;display:block;touch-action:none}
+  #ui-layer{position:fixed;inset:0;pointer-events:none}
+  #ui-layer > *{pointer-events:auto}
+
+  /* 顶部学点条 */
+  #top-bar{position:absolute;top:0;left:0;right:0;height:52px;background:rgba(0,0,0,0.78);display:flex;align-items:center;padding:0 10px;gap:8px}
+  #xp-label{color:#ffd54f;font-size:11px;white-space:nowrap}
+  #xp-bar-wrap{flex:1;height:14px;background:rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.25);border-radius:3px;overflow:hidden;position:relative}
+  #xp-bar{height:100%;width:0%;background:linear-gradient(90deg,#ffd54f,#ffb300);transition:width 0.3s}
+  #xp-text{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;text-shadow:0 1px 2px #000}
+  #info-bar{display:flex;gap:10px;font-size:11px}
+  #money{color:#69f0ae;white-space:nowrap}
+  #sect-name{color:#ffd54f;white-space:nowrap}
+
+  /* 底部武功框 */
+  #bottom-bar{position:absolute;bottom:0;left:0;right:0;height:96px;background:rgba(0,0,0,0.82);display:flex;align-items:center;padding:0 6px;gap:4px}
+  #skill-box{flex:1;display:flex;gap:6px;justify-content:center}
+  .skill-cell{width:58px;height:62px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.18);border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;cursor:pointer}
+  .skill-cell .cd-text{font-size:15px;font-weight:bold;color:#e0e0e0;line-height:1}
+  .skill-cell .skill-char{font-size:26px;color:#ffd54f;line-height:1;margin-top:2px}
+  .skill-cell.cooling{background:rgba(128,128,128,0.35)}
+  .skill-cell.cooling .skill-char{color:#666}
+  .skill-cell.passive .skill-char{color:#e0e0e0;margin-top:0}
+  #side-btns{display:flex;gap:5px}
+  .side-btn{width:46px;height:62px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:#ccc;cursor:pointer}
+  .side-btn .icon{font-size:22px;line-height:1;margin-bottom:2px}
+  .side-btn.bag-full{border-color:#ff1744;background:rgba(255,23,68,0.2)}
+  .side-btn.bag-full .icon{color:#ff1744}
+
+  /* 传送点提示 */
+  #tp-hint{position:absolute;left:50%;transform:translateX(-50%);bottom:100px;background:rgba(0,0,0,0.8);color:#90caf9;font-size:12px;padding:4px 12px;border-radius:12px;display:none}
+
+  /* 弹窗通用 */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,0.85);display:none;align-items:center;justify-content:center;z-index:100}
+  .modal.show{display:flex}
+  .modal-content{background:#2a2a2a;border:1px solid #555;border-radius:10px;width:90%;max-width:400px;max-height:85vh;overflow-y:auto;padding:14px;position:relative}
+  .modal-close{position:absolute;top:8px;right:10px;width:30px;height:30px;background:#444;border:none;border-radius:50%;color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .modal-title{color:#ffd54f;font-size:16px;margin-bottom:10px;padding-right:36px}
+
+  /* 人物面板 */
+  .char-name{color:#fff;font-size:15px;margin-bottom:4px}
+  .char-title{color:#ce93d8;font-size:12px;margin-bottom:10px;cursor:pointer}
+  .char-title-switch{color:#90a4ae;font-size:11px}
+  .stat-row{display:flex;justify-content:space-between;color:#e0e0e0;font-size:13px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.08)}
+  .stat-row .val{color:#ffd54f}
+  .skill-list-title{color:#b0bec5;font-size:12px;margin:12px 0 6px}
+  .skill-item{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,0.06);font-size:12px;color:#e0e0e0}
+  .skill-item .chk{width:20px;height:20px;border:1px solid #666;border-radius:4px;display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;font-size:14px;color:#69f0ae}
+  .skill-item .chk.on{border-color:#69f0ae;background:rgba(105,240,174,0.2)}
+  .skill-item .chk.disabled{opacity:0.3}
+  .skill-item .sname{flex:1;color:#ffd54f}
+  .skill-item .sinfo{color:#90a4ae;font-size:11px}
+
+  /* 背包 */
+  .bag-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:8px}
+  .bag-item{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.15);border-radius:5px;padding:6px 8px;font-size:12px;color:#e0e0e0;display:flex;justify-content:space-between;align-items:center}
+  .bag-item .cnt{color:#ffd54f;font-size:11px}
+  .bag-item.pill{cursor:pointer;border-color:#69f0ae}
+  .bag-item.pill .name{color:#69f0ae}
+  .bag-full-tip{color:#ff1744;font-size:11px;margin-top:6px;text-align:center}
+
+  /* 修炼 */
+  .med-row{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,0.06)}
+  .med-row .chk{width:20px;height:20px;border:1px solid #666;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;color:#69f0ae}
+  .med-row .chk.on{border-color:#69f0ae;background:rgba(105,240,174,0.2)}
+  .med-btn{width:100%;margin-top:12px;padding:12px;background:#2e7d32;border:none;border-radius:8px;color:#fff;font-size:15px;cursor:pointer}
+  .med-btn:disabled{background:#444;color:#888}
+
+  /* 加点 */
+  .up-item{display:flex;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,0.06);font-size:12px;color:#e0e0e0}
+  .up-item .sname{flex:1;color:#ffd54f}
+  .up-item button{padding:6px 10px;background:#1565c0;border:none;border-radius:5px;color:#fff;font-size:11px;cursor:pointer}
+  .up-item button:disabled{background:#333;color:#666}
+
+  /* 挑战 */
+  .challenge-row{display:flex;justify-content:space-between;align-items:center;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,0.06);font-size:12px}
+  .challenge-row .lvl{color:#ffd54f}
+  .challenge-row button{padding:6px 12px;background:#c62828;border:none;border-radius:5px;color:#fff;font-size:11px;cursor:pointer}
+  .challenge-row button:disabled{background:#333;color:#666}
+  .challenge-row.done .lvl{color:#69f0ae}
+
+  /* 浮层提示 */
+  #toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.9);color:#fff;font-size:13px;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity 0.3s;pointer-events:none;z-index:200;white-space:nowrap}
+  #toast.show{opacity:1}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="ui-layer">
+  <!-- 顶部 -->
+  <div id="top-bar">
+    <div id="xp-label">学点</div>
+    <div id="xp-bar-wrap">
+      <div id="xp-bar"></div>
+      <div id="xp-text">0 / 100,000</div>
+    </div>
+    <div id="info-bar">
+      <div id="money">💰 0</div>
+      <div id="sect-name">无门派</div>
+    </div>
+  </div>
+
+  <!-- 传送提示 -->
+  <div id="tp-hint">🌀 传送中…</div>
+
+  <!-- 底部 -->
+  <div id="bottom-bar">
+    <div id="skill-box"></div>
+    <div id="side-btns">
+      <div class="side-btn" id="btn-bag"><span class="icon">🎒</span>背包</div>
+      <div class="side-btn" id="btn-char"><span class="icon">👤</span>人物</div>
+    </div>
+  </div>
+</div>
+
+<!-- 人物面板 -->
+<div class="modal" id="modal-char">
+  <div class="modal-content">
+    <button class="modal-close" data-close="modal-char">✕</button>
+    <div class="modal-title">人物</div>
+    <div class="char-name" id="char-name">江湖小虾米</div>
+    <div class="char-title" id="char-title">称号：无</div>
+    <div id="stat-list"></div>
+    <div class="skill-list-title">武功（勾选最多4招外功出战）</div>
+    <div id="skill-manage-list"></div>
+  </div>
+</div>
+
+<!-- 背包 -->
+<div class="modal" id="modal-bag">
+  <div class="modal-content">
+    <button class="modal-close" data-close="modal-bag">✕</button>
+    <div class="modal-title">背包</div>
+    <div id="bag-info" style="color:#90a4ae;font-size:11px;margin-bottom:6px"></div>
+    <div class="bag-grid" id="bag-list"></div>
+    <div class="bag-full-tip" id="bag-full-tip" style="display:none">背包已满！去门派NPC扩充</div>
+  </div>
+</div>
+
+<!-- 门派NPC（拜师/加点/合成/挑战/修炼） -->
+<div class="modal" id="modal-sect">
+  <div class="modal-content">
+    <button class="modal-close" data-close="modal-sect">✕</button>
+    <div class="modal-title" id="sect-modal-title">门派</div>
+    <div id="sect-modal-body"></div>
+  </div>
+</div>
+
+<!-- 称号切换 -->
+<div class="modal" id="modal-title">
+  <div class="modal-content">
+    <button class="modal-close" data-close="modal-title">✕</button>
+    <div class="modal-title">切换称号</div>
+    <div id="title-list"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- 模块引入 -->
+<script src="data.js"></script>
+<script src="player.js"></script>
+<script src="combat.js"></script>
+<script src="map.js"></script>
+<script src="ui.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
