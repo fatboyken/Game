@@ -66,7 +66,7 @@ const GameMap = {
 
     if(this.currentZone === 'hunt'){
       const t = tp.huntZone;
-      if(Math.hypot(p.x - t.x, p.y - t.y) < 30){
+      if(Math.hypot(p.x - t.x, p.y - t.y) < 50){
         this.teleportCooldown = 1.5;
         UI.showTeleportHint();
         setTimeout(() => { this.enterSect(); Game.save(); }, 400);
@@ -74,7 +74,7 @@ const GameMap = {
     } else {
       // 门派区：上方传送点去返打怪区
       const t = tp.sectZone;
-      if(Math.hypot(p.x - t.x, p.y - t.y) < 30){
+      if(Math.hypot(p.x - t.x, p.y - t.y) < 50){
         this.teleportCooldown = 1.5;
         UI.showTeleportHint();
         setTimeout(() => { this.enterHunt(); Game.save(); }, 400);
