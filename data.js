@@ -65,11 +65,11 @@ GAME_DATA.BAG_UP_MAX = 70;
 
 // ===== 小怪 / 精英 / Boss 基础值（1级） =====
 GAME_DATA.MONSTER_BASE = {
-  hp: 70, atk: 4, def: 0, speed: 60
+  hp: 30, atk: 2, def: 0, speed: 40
 };
 GAME_DATA.MONSTER_GROWTH = {
-  hp: [70, 90, 120, 160, 220],
-  atk: [4, 5, 6, 7, 8]
+  hp: [50, 70, 100, 140, 180],
+  atk: [2, 3, 4, 5, 6]
 };
 GAME_DATA.ELITE = { hpMul: 3, atkMul: 1.5, defAdd: 0.1 };
 GAME_DATA.BOSS = { mul: 1.8 }; // Boss = 精英 ×1.8
