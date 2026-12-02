@@ -1,5 +1,5 @@
 /* ============================================================
-   main.js — 主循环、输入、波次、Boss、修炼、挑战、渲染
+   main.js — 主循环、输入、波次、Boss、修炼、挑战、渲染 (修复版)
    ============================================================ */
 
 const Game = {
@@ -12,8 +12,8 @@ const Game = {
   meditating: false,
   meditateTimer: 0,
   meditateSkills: [],
-  challenge: null,   // { type:'master'|'zhen'|'huashan', data }
-  scene: 'normal',   // normal / challenge
+  challenge: null,
+  scene: 'normal',
 
   init(){
     this.canvas = document.getElementById('game');
@@ -23,33 +23,28 @@ const Game = {
 
     Player.init();
     UI.updateHUD();
-    this.buildDPad();
 
-    // 按钮绑定
+    // 绑定底部按钮
     document.getElementById('btn-bag').onclick = () => UI.openBag();
     document.getElementById('btn-char').onclick = () => UI.openCharPanel();
     document.querySelectorAll('[data-close]').forEach(el => {
       el.onclick = () => UI.closeModal(el.dataset.close);
     });
 
-    // NPC 点击（画布上）
-    this.canvas.addEventListener('pointerdown', (e) => {
-      const rect = this.canvas.getBoundingClientRect();
-      const sx = GAME_DATA.CANVAS_W / rect.width;
-      const sy = GAME_DATA.CANVAS_H / rect.height;
-      const px = (e.clientX - rect.left) * sx;
-      const py = (e.clientY - rect.top) * sy;
-      if(GameMap.currentZone === 'sect'){
-        for(const npc of GAME_DATA.SECT_NPCS){
-          if(Math.hypot(px - npc.x, py - npc.y) < 40){
-            UI.openSectNPC(npc.action);
-            return;
-          }
-        }
-      }
+    // 处理画布触控（NPC点击 + 虚拟十字键）
+    this.canvas.addEventListener('pointerdown', (e) => this.handlePointer(e, true));
+    this.canvas.addEventListener('pointermove', (e) => {
+       if (this.touchingDpad) this.handlePointer(e, true);
+    });
+    this.canvas.addEventListener('pointerup', () => {
+       this.keys.up = this.keys.down = this.keys.left = this.keys.right = false;
+       this.touchingDpad = false;
+    });
+    this.canvas.addEventListener('pointercancel', () => {
+       this.keys.up = this.keys.down = this.keys.left = this.keys.right = false;
+       this.touchingDpad = false;
     });
 
-    // 入打怪区
     GameMap.enterHunt();
     this.lastTime = performance.now();
     requestAnimationFrame((t) => this.loop(t));
@@ -67,32 +62,38 @@ const Game = {
     this.canvas.style.height = h + 'px';
   },
 
-  // 虚拟方向键（画面正中下方）
-  buildDPad(){
-    const dpad = document.createElement('div');
-    dpad.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:110px;width:140px;height:140px;z-index:50;opacity:0.35;pointer-events:none';
-    const mk = (dir, left, top) => {
-      const b = document.createElement('div');
-      b.style.cssText = `position:absolute;left:${left};top:${top};width:44px;height:44px;background:rgba(255,255,255,0.25);border-radius:8px;pointer-events:auto;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px`;
-      b.textContent = dir === 'up'?'▲':dir==='down'?'▼':dir==='left'?'◀':'▶';
-      const on = (e) => { e.preventDefault(); this.keys[dir] = true; };
-      const off = (e) => { e.preventDefault(); this.keys[dir] = false; };
-      b.addEventListener('touchstart', on, {passive:false});
-      b.addEventListener('touchend', off, {passive:false});
-      b.addEventListener('touchcancel', off, {passive:false});
-      b.addEventListener('mousedown', on);
-      b.addEventListener('mouseup', off);
-      b.addEventListener('mouseleave', off);
-      return b;
-    };
-    dpad.appendChild(mk('up', 48, 0));
-    dpad.appendChild(mk('down', 48, 96));
-    dpad.appendChild(mk('left', 0, 48));
-    dpad.appendChild(mk('right', 96, 48));
-    document.body.appendChild(dpad);
+  // 画布触控逻辑
+  handlePointer(e, isDown) {
+    const rect = this.canvas.getBoundingClientRect();
+    const sx = GAME_DATA.CANVAS_W / rect.width;
+    const sy = GAME_DATA.CANVAS_H / rect.height;
+    const px = (e.clientX - rect.left) * sx;
+    const py = (e.clientY - rect.top) * sy;
+
+    // 1. 检测十字键 (中心 200, 580，半径 45)
+    const cx = 200, cy = 580, r = 45;
+    if (Math.hypot(px - cx, py - cy) < 70) {
+      this.touchingDpad = true;
+      // 重置
+      this.keys.up = this.keys.down = this.keys.left = this.keys.right = false;
+      if (py < cy - 10) this.keys.up = true;
+      if (py > cy + 10) this.keys.down = true;
+      if (px < cx - 10) this.keys.left = true;
+      if (px > cx + 10) this.keys.right = true;
+      return;
+    }
+
+    // 2. 检测 NPC (如果是在门派区)
+    if (isDown && GameMap.currentZone === 'sect') {
+      for(const npc of GAME_DATA.SECT_NPCS){
+        if(Math.hypot(px - npc.x, py - npc.y) < 40){
+          UI.openSectNPC(npc.action);
+          return;
+        }
+      }
+    }
   },
 
-  // ===== 波次 =====
   spawnWave(){
     const d = Player.data;
     const wave = d.waveCount + 1;
@@ -129,19 +130,17 @@ const Game = {
     }
   },
 
-  // ===== 玩家死亡 =====
   onPlayerDeath(){
     UI.showToast('你被打倒，传回门派区');
     setTimeout(() => {
       GameMap.enterSect();
-      this.playerPos = { x:200, y:100 };
+      this.playerPos = { x:200, y:400 }; // 修正门派区出生点，避免卡在上面
       UI.updateHUD();
     }, 600);
   },
 
   save(){ Player.save(); },
 
-  // ===== 修炼 =====
   startMeditation(skills){
     if(GameMap.currentZone !== 'sect'){ UI.showToast('要喺门派区'); return; }
     this.meditating = true;
@@ -160,12 +159,9 @@ const Game = {
   updateMeditation(dt){
     if(!this.meditating) return;
     this.meditateTimer -= dt;
-    // 回血：1分钟回满 → 每秒回 maxHp/60
     const d = Player.data;
     d.hp = Math.min(d.maxHp, d.hp + d.maxHp/60*dt);
-    // 熟练度：每秒每种 +1
     this.meditateSkills.forEach(n => Player.addProf(n, 1*dt));
-    // 一行开就停
     if(this.keys.up||this.keys.down||this.keys.left||this.keys.right){
       UI.showToast('修炼中断');
       this.stopMeditation();
@@ -177,7 +173,6 @@ const Game = {
     UI.updateHUD();
   },
 
-  // ===== 挑战 =====
   startMasterChallenge(lv){
     const sect = Player.getSect();
     this.startChallenge({
@@ -233,14 +228,11 @@ const Game = {
     UI.updateHUD();
   },
 
-  // ===== 主循环 =====
   loop(now){
     const dt = Math.min((now - this.lastTime)/1000, 0.05);
     this.lastTime = now;
-
     this.update(dt);
     this.render();
-
     requestAnimationFrame((t) => this.loop(t));
   },
 
@@ -249,11 +241,9 @@ const Game = {
 
     if(this.scene === 'challenge'){ this.updateChallenge(dt); return; }
 
-    // 修炼
     this.updateMeditation(dt);
     if(this.meditating){ Combat.updateFloats(dt); return; }
 
-    // 移动
     const speed = Player.getMoveSpeed();
     let dx = 0, dy = 0;
     if(this.keys.up) dy -= 1;
@@ -265,9 +255,7 @@ const Game = {
       GameMap.movePlayer(dx/len, dy/len, speed, dt);
     }
 
-    // 区域逻辑
     if(GameMap.currentZone === 'hunt'){
-      // 玩家攻击
       Combat.updatePlayerAttack(dt, this.playerPos.x, this.playerPos.y, (px,py,range) => {
         let best = null, bd = range;
         for(const e of Combat.enemies){
@@ -281,19 +269,13 @@ const Game = {
         }
         return best;
       });
-      // 敌人攻击
       Combat.updateEnemyAttack(dt, this.playerPos.x, this.playerPos.y);
-      // 脱战回血
       Combat.updateOutOfCombatHeal(dt);
-      // 波次
       this.checkWaveClear();
       if(!this.waveActive){
         this.waveTimer -= dt;
         if(this.waveTimer <= 0) this.spawnWave();
       }
-      // 捡掉落（自动入背包）
-      // （掉落喺 Combat.dealDamage 之后由 killTarget 处理，见下）
-      // 传送
       GameMap.checkTeleport();
     } else {
       GameMap.checkNPC();
@@ -304,13 +286,11 @@ const Game = {
     UI.updateHUD();
   },
 
-  // 击杀奖励（由 combat 调用）
   onEnemyKilled(enemy){
     const d = Player.data;
     d.money += enemy.isElite ? 25 : 4;
     d.killCount++;
     Combat.healPlayer(0.01);
-    // 掉落
     const drops = Player.rollDrop(enemy.isElite, undefined);
     drops.forEach(dr => {
       const r = Player.addItem(dr.name, dr.count);
@@ -333,7 +313,6 @@ const Game = {
     UI.updateHUD();
   },
 
-  // ===== 挑战模式更新 =====
   updateChallenge(dt){
     const c = this.challenge;
     if(!c) return;
@@ -353,7 +332,6 @@ const Game = {
       }
       return null;
     });
-    // 敌人攻击
     if(Combat.boss && Combat.boss.alive && Combat.boss.aggro){
       const b = Combat.boss;
       b.cd = Math.max(0, b.cd - dt);
@@ -370,14 +348,11 @@ const Game = {
         this.onChallengeWin();
       }
     }
-    // 华山论剑
     if(c.type === 'huashan' && this.huashanNPCs){
       this.huashanNPCs.forEach(n => {
         if(!n.alive) return;
         n.cd = Math.max(0, n.cd - dt);
-        // 目标切换：优先打最近
         const distP = Math.hypot(n.x-this.playerPos.x, n.y-this.playerPos.y);
-        // 打玩家
         if(distP < 90 && n.cd <= 0){
           n.cd = 1.7;
           Combat.enemyHitPlayer({x:n.x,y:n.y,atk:n.atk,skill:n.skill,size:1.2}, this.playerPos.x, this.playerPos.y);
@@ -418,7 +393,6 @@ const Game = {
       }
       d.huashanLevel++;
     }
-    // 检查武林至尊
     if(!d.wulin && d.zhenTitles.length >= 4 && (d.masterLevel[d.sect]||0) >= 5){
       d.wulin = true;
       Player.addTitle('武林至尊');
@@ -430,18 +404,17 @@ const Game = {
     this.scene = 'normal';
     this.challenge = null;
     GameMap.enterSect();
-    this.playerPos = { x:200, y:100 };
+    this.playerPos = { x:200, y:400 };
   },
 
-  // ===== 渲染 =====
   render(){
     const ctx = this.ctx;
     if(this.scene === 'challenge'){
       this.renderChallenge(ctx);
+      this.drawDPad(ctx);
       return;
     }
     GameMap.draw(ctx);
-    // 修炼覆盖层
     if(this.meditating){
       ctx.fillStyle = 'rgba(0,0,0,0.5)';
       ctx.fillRect(0,0,GAME_DATA.CANVAS_W,GAME_DATA.CANVAS_H);
@@ -455,42 +428,68 @@ const Game = {
         ctx.fillText(n, 200, 400 + i*22);
       });
     }
-    // 玩家
+    
+    // 画玩家 (比例缩小到 0.8)
     this.drawPlayer(ctx, this.playerPos.x, this.playerPos.y);
-    // 敌人
+    
     if(GameMap.currentZone === 'hunt'){
       this.drawEnemies(ctx);
       this.drawBoss(ctx);
     }
     this.drawFloats(ctx);
+    
+    // 画十字键（Canvas级别）
+    this.drawDPad(ctx);
+  },
+
+  // 新增：Canvas 画十字键
+  drawDPad(ctx) {
+    if (this.meditating) return; // 修炼时不显示
+    const cx = 200, cy = 580, size = 40, gap = 4;
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    // 上
+    ctx.fillRect(cx - size/2, cy - size*1.5 - gap, size, size);
+    // 下
+    ctx.fillRect(cx - size/2, cy + size*0.5 + gap, size, size);
+    // 左
+    ctx.fillRect(cx - size*1.5 - gap, cy - size/2, size, size);
+    // 右
+    ctx.fillRect(cx + size*0.5 + gap, cy - size/2, size, size);
+    
+    // 中央小圆
+    ctx.beginPath();
+    ctx.arc(cx, cy, 8, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.fill();
   },
 
   drawPlayer(ctx, x, y){
     const atk = Combat.playerAtkAnim > 0 ? Math.sin((0.3-Combat.playerAtkAnim)/0.3*Math.PI) : 0;
-    drawStickFront(ctx, x, y, 1.0, '#4fc3f7', performance.now()/1000, atk);
-    // 血条
+    // 比例 1.0 改成 0.8
+    drawStickFront(ctx, x, y, 0.8, '#4fc3f7', performance.now()/1000, atk);
+    
     const d = Player.data;
     drawBar(ctx, x-30, y+10, 60, 6, d.hp/d.maxHp, '#e53935');
-    // 学点显示（脚下）
     ctx.fillStyle = '#ffd54f';
     ctx.font = '10px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(Math.round(d.hp)+'/'+d.maxHp, x, y+28);
-    // 称号
     if(d.currentTitle){
       ctx.fillStyle = '#ce93d8';
       ctx.font = '10px sans-serif';
-      ctx.fillText(d.currentTitle, x, y-90);
+      ctx.fillText(d.currentTitle, x, y-70);
     }
   },
 
   drawEnemies(ctx){
     for(const e of Combat.enemies){
       if(!e.alive) continue;
-      drawStickFront(ctx, e.x, e.y, e.size, e.isElite?'#ce93d8':'#ff9800', performance.now()/1000 + e.bob, 0);
-      drawBar(ctx, e.x-24, e.y-90*e.size, 48, 5, e.hp/e.maxHp, '#4caf50');
+      // 小怪比例 0.9 改成 0.6，精英 1.2 改成 0.8
+      const s = e.isElite ? 0.8 : 0.6;
+      drawStickFront(ctx, e.x, e.y, s, e.isElite?'#ce93d8':'#ff9800', performance.now()/1000 + e.bob, 0);
+      drawBar(ctx, e.x-20, e.y-70*s, 40, 5, e.hp/e.maxHp, '#4caf50');
       ctx.fillStyle = e.isElite?'#ce93d8':'#ff9800';
-      ctx.font = '11px sans-serif';
+      ctx.font = '10px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(e.name, e.x, e.y+16);
     }
@@ -499,10 +498,11 @@ const Game = {
   drawBoss(ctx){
     const b = Combat.boss;
     if(!b || !b.alive) return;
-    drawStickFront(ctx, b.x, b.y, b.size, b.passive?'#ff1744':'#d50000', performance.now()/1000, 0);
-    drawBar(ctx, b.x-40, b.y-90*b.size, 80, 6, b.hp/b.maxHp, '#ff1744');
+    // Boss 比例 1.5 改成 1.1
+    drawStickFront(ctx, b.x, b.y, 1.1, b.passive?'#ff1744':'#d50000', performance.now()/1000, 0);
+    drawBar(ctx, b.x-35, b.y-70*1.1, 70, 6, b.hp/b.maxHp, '#ff1744');
     ctx.fillStyle = '#ff1744';
-    ctx.font = '12px sans-serif';
+    ctx.font = '11px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(b.name, b.x, b.y+18);
   },
@@ -521,17 +521,19 @@ const Game = {
   renderChallenge(ctx){
     ctx.fillStyle = '#2a1a1a';
     ctx.fillRect(0,0,GAME_DATA.CANVAS_W,GAME_DATA.CANVAS_H);
-    ctx.strokeStyle = '#4a3a3a';
-    for(let x=0;x<=GAME_DATA.CANVAS_W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,GAME_DATA.CANVAS_H);ctx.stroke();}
-    for(let y=0;y<=GAME_DATA.CANVAS_H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(GAME_DATA.CANVAS_W,y);ctx.stroke();}
+    
+    // 网格调暗
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    for(let x=0;x<=GAME_DATA.CANVAS_W;x+=80){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,GAME_DATA.CANVAS_H);ctx.stroke();}
+    for(let y=0;y<=GAME_DATA.CANVAS_H;y+=80){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(GAME_DATA.CANVAS_W,y);ctx.stroke();}
 
     const c = this.challenge;
     if(c.type === 'huashan' && this.huashanNPCs){
       this.huashanNPCs.forEach(n => {
         if(!n.alive) return;
-        drawStickFront(ctx, n.x, n.y, 1.2, n.color, performance.now()/1000, 0);
-        drawBar(ctx, n.x-24, n.y-90, 48, 5, n.hp/n.maxHp, '#ffd54f');
-        ctx.fillStyle = n.color; ctx.font = '11px sans-serif'; ctx.textAlign='center';
+        drawStickFront(ctx, n.x, n.y, 0.9, n.color, performance.now()/1000, 0);
+        drawBar(ctx, n.x-20, n.y-70*0.9, 40, 5, n.hp/n.maxHp, '#ffd54f');
+        ctx.fillStyle = n.color; ctx.font = '10px sans-serif'; ctx.textAlign='center';
         ctx.fillText(n.name, n.x, n.y+16);
       });
     } else if(Combat.boss && Combat.boss.alive){
@@ -542,7 +544,7 @@ const Game = {
   }
 };
 
-// ===== 火柴人绘制 =====
+// ===== 火柴人绘制（加美化细节） =====
 function drawStickFront(ctx, x, y, s, color, t, atk){
   const headR = 13*s, headY = y - 78*s;
   const bodyTop = y - 65*s, bodyBot = y - 28*s;
@@ -556,12 +558,12 @@ function drawStickFront(ctx, x, y, s, color, t, atk){
   ctx.lineWidth = 5*s; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
 
   // 头巾
-  ctx.beginPath(); ctx.moveTo(x-headR, headY-2); ctx.lineTo(x+headR, headY-6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x-headR, headY-2*s); ctx.lineTo(x+headR, headY-6*s); ctx.stroke();
   // 头
   ctx.beginPath(); ctx.arc(x, headY, headR, 0, Math.PI*2); ctx.stroke();
-  // 肩甲
-  ctx.beginPath(); ctx.moveTo(x-10*s, bodyTop+2*s); ctx.lineTo(x-16*s, bodyTop+10*s); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(x+10*s, bodyTop+2*s); ctx.lineTo(x+16*s, bodyTop+10*s); ctx.stroke();
+  // 肩甲 (简化成小三角)
+  ctx.beginPath(); ctx.moveTo(x-9*s, bodyTop+2*s); ctx.lineTo(x-14*s, bodyTop+8*s); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x+9*s, bodyTop+2*s); ctx.lineTo(x+14*s, bodyTop+8*s); ctx.stroke();
   // 身
   ctx.beginPath(); ctx.moveTo(x, bodyTop); ctx.lineTo(x, bodyBot); ctx.stroke();
 
@@ -586,6 +588,5 @@ function drawBar(ctx, x, y, w, h, ratio, color){
   ctx.fillStyle = color; ctx.fillRect(x,y,w*Math.max(0,Math.min(1,ratio)),h);
 }
 
-// ===== 启动 =====
 window.addEventListener('load', () => Game.init());
 window.Game = Game;
