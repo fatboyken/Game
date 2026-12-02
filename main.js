@@ -286,24 +286,31 @@ const Game = {
     UI.updateHUD();
   },
 
-  onEnemyKilled(enemy){
+    OnEnemyKilled(enemy){
     const d = Player.data;
     d.money += enemy.isElite ? 25 : 4;
     d.killCount++;
     Combat.healPlayer(0.01);
+
+    // 💡 修正：將學點邏輯放在這裡，正確存入 Player.data 中
+    let learnPointReward = 2;
+    if (enemy.isBoss) {
+        learnPointReward = 20;
+    } else if (enemy.isElite) {
+        learnPointReward = 6;
+    }
+    d.learnPoints = (d.learnPoints || 0) + learnPointReward;
+
     const drops = Player.rollDrop(enemy.isElite, undefined);
     drops.forEach(dr => {
       const r = Player.addItem(dr.name, dr.count);
       if(r.ok) UI.showToast('获得 '+dr.name);
       else UI.showToast('背包满，掉落留喺地上');
-// 打怪掉落學點（小怪 +2、精英 +6、Boss +20）
-let learnPointReward = 2;
-if (enemy.isBoss) {
-    learnPointReward = 20;
-} else if (enemy.isElite) {
-    learnPointReward = 6;
-}
-player.learnPoints = (player.learnPoints || 0) + learnPointReward;
+    });
+    
+    UI.updateHUD();
+  },
+arnPointReward;
       
     });
     UI.updateHUD();
