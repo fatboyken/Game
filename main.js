@@ -296,6 +296,15 @@ const Game = {
       const r = Player.addItem(dr.name, dr.count);
       if(r.ok) UI.showToast('获得 '+dr.name);
       else UI.showToast('背包满，掉落留喺地上');
+// 打怪掉落學點（小怪 +2、精英 +6、Boss +20）
+let learnPointReward = 2;
+if (enemy.isBoss) {
+    learnPointReward = 20;
+} else if (enemy.isElite) {
+    learnPointReward = 6;
+}
+player.learnPoints = (player.learnPoints || 0) + learnPointReward;
+      
     });
     UI.updateHUD();
   },
