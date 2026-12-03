@@ -287,13 +287,13 @@ const Combat = {
   },
 
   // ===== 擊殺敵人獲得學點（已內建） =====
-  OnEnemyKilled(enemy){
+    OnEnemyKilled(enemy){
     const d = Player.data;
     d.money += enemy.isElite ? 25 : 4;
     d.killCount++;
     this.healPlayer(0.01);
 
-    // 打怪掉落學點：小怪 +2、精英 +6、Boss +20
+    // 精準補上學點掉落：小怪 +2、精英 +6、Boss +20
     let learnPointReward = 2;
     if (enemy.isBoss) {
         learnPointReward = 20;
@@ -311,6 +311,7 @@ const Combat = {
     
     UI.updateHUD();
   }
+
 };
 
 window.Combat = Combat;
