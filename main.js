@@ -239,10 +239,10 @@ const Game = {
   startMeditation(skills){
     if(GameMap.currentZone !== 'sect'){ UI.showToast('要喺门派区'); return; }
     this.meditating = true;
-    this.meditateTimer = 60;
+    this.meditateTimer = 20;
     this.meditateSkills = skills.slice();
     if(window.SFX) SFX.play('meditate');
-    UI.showToast('修炼开始（1分钟）');
+    UI.showToast('修炼开始（20秒）');
   },
 
   stopMeditation(){
@@ -256,8 +256,8 @@ const Game = {
     if(!this.meditating) return;
     this.meditateTimer -= dt;
     const d = Player.data;
-    d.hp = Math.min(d.maxHp, d.hp + d.maxHp/60*dt);
-    this.meditateSkills.forEach(n => Player.addProf(n, 1*dt));
+    d.hp = Math.min(d.maxHp, d.hp + d.maxHp/20*dt);
+    this.meditateSkills.forEach(n => Player.addProf(n, 5*dt));
     const v = this.inputVector();
     if(v.dx || v.dy){
       UI.showToast('修炼中断');
