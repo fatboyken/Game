@@ -14,6 +14,7 @@ const GameMap = {
     const scenes = ['bridge','forest','cliff'];
     this.currentScene = scenes[Math.floor(Math.random()*scenes.length)];
     Combat.reset();
+    if(Player.data) { Player.data.waveCount = 0; Player.data.bossStreak = 0; }
     const d = Player.data;
     // Boss 强度 = 连杀阶段；被动状态每次进入重置
     Combat.spawnBoss(this.map().bossPos.x, this.map().bossPos.y, d.bossStreak || 0);
