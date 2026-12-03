@@ -34,7 +34,7 @@ const Player = {
       freePoints: 0,           // 洗点退返嚟嘅自由点
       washedCount: 0,          // 已洗点数（计价用）
       skills,                  // { 武功名: {name,type,branch,tier,prof} }
-      equipped: [],            // 勾选出战嘅外功名（最多4）
+      equipped: ['小虾米拳'],   // 勾选出战嘅外功名（最多4）；小虾米拳默认出战
       hp: 100, maxHp: 100,
       xp: 0, maxXp: 100000,
       money: 0,
@@ -51,6 +51,7 @@ const Player = {
       killCount: 0,
       bossStreak: 0,
       waveCount: 0,
+      ticketPity: 0,             // 拜师帖保底计数（未拜师）
       meditating: false
     };
   },
@@ -66,6 +67,10 @@ const Player = {
     if(typeof d.huashanLevel !== 'number') d.huashanLevel = 0;
     if(typeof d.washedCount !== 'number') d.washedCount = 0;
     if(typeof d.freePoints !== 'number') d.freePoints = 0;
+    if(typeof d.ticketPity !== 'number') d.ticketPity = 0;
+    if(!Array.isArray(d.equipped) || d.equipped.length === 0){
+      d.equipped = ['小虾米拳'];
+    }
   },
 
   save(){
@@ -260,6 +265,24 @@ const Player = {
     this.recalcMaxHp();
     this.save();
     return { ok:true, msg:name+' 升至第'+sk.tier+'级' };
+  },
+
+  // 被击中 +0.2 内功熟练度
+  addProfInner(amount){
+    const d = this.data;
+    const sect = this.getSect();
+    if(!sect) return;
+    const sk = d.skills[sect.inner];
+    if(sk) this.addProf(sect.inner, amount);
+  },
+
+  // 闪避 +0.2 身法熟练度
+  addProfMove(amount){
+    const d = this.data;
+    const sect = this.getSect();
+    if(!sect) return;
+    const sk = d.skills[sect.movement];
+    if(sk) this.addProf(sect.movement, amount);
   },
 
   // ===== 装备（勾选） =====
@@ -462,10 +485,16 @@ const Player = {
     const luckMul = 1 + d.attrs.luck * 0.0025;
     const results = [];
 
-    // 拜师帖（未拜师先掉）
-    if(!d.sect && Math.random() < GAME_DATA.JOIN_TICKET_DROP_RATE * luckMul){
-      const sect = GAME_DATA.SECTS[Math.floor(Math.random()*GAME_DATA.SECTS.length)];
-      results.push({ name: sect.name+'拜师帖', count:1 });
+    // 拜师帖（未拜师先掉；8% + 保底：最多 10 杀必掉）
+    if(!d.sect){
+      d.ticketPity++;
+      const hit = Math.random() < GAME_DATA.JOIN_TICKET_DROP_RATE * luckMul
+               || d.ticketPity >= GAME_DATA.JOIN_TICKET_PITY;
+      if(hit){
+        d.ticketPity = 0;
+        const sect = GAME_DATA.SECTS[Math.floor(Math.random()*GAME_DATA.SECTS.length)];
+        results.push({ name: sect.name+'拜师帖', count:1 });
+      }
     }
 
     // 残章/秘籍/宝典
