@@ -590,7 +590,6 @@ const GameMap = {
     ctx.fillRect(x + 10*s, y - 28*s + 15*s*Math.sin(atk*Math.PI), 2*s, 20*s);
   }
 },
-   drawFigure(ctx, o){
     const x = o.x, y = o.y, s = o.s || 1;
     const t = o.t || 0;
     const color = o.hitFlash > 0 ? '#ffffff' : (o.color || '#fff');
