@@ -1,25 +1,29 @@
 /* ============================================================
-   combat.js — 战斗：出招、冷却、伤害、飘字、MISS、生成怪、死亡判定
+   combat.js — 战斗：逐招独立冷却、加权随机出招、伤害、飘字、生成怪
+   （修订版：每招独立冷却；全冷却中先出普攻；Boss 被打会还手、死后重生疯狗）
    ============================================================ */
 
 const Combat = {
   floats: [],      // 飘字 {x,y,text,color,life,size}
-  enemies: [],     // 小怪/精英 {x,y,hp,maxHp,atk,def,speed,alive,name,type,skill,cd,homeX,homeY}
+  enemies: [],     // 小怪/精英
   boss: null,      // Boss
-  playerCd: 0,     // 玩家出招冷却
-  playerAtkAnim: 0,// 攻击动画计时
-  lastHitTime: 0,  // 上次被击中时间（脱战判定）
-  invuln: 0,       // 无敌时间（复活后短暂）
+  skillCd: {},     // { 武功名: 剩余冷却 } —— 逐招独立冷却
+  normalCd: 0,     // 普攻冷却
+  playerAtkAnim: 0,
+  lastHitTime: 0,
+  invuln: 0,
+  bossRespawnTimer: 0, // Boss 重生倒计时（秒）
 
-  // ===== 初始化 =====
   reset(){
     this.floats = [];
     this.enemies = [];
     this.boss = null;
-    this.playerCd = 0;
+    this.skillCd = {};
+    this.normalCd = 0;
     this.playerAtkAnim = 0;
     this.lastHitTime = 0;
     this.invuln = 0;
+    this.bossRespawnTimer = 0;
   },
 
   addFloat(x, y, text, color, size){
@@ -28,21 +32,20 @@ const Combat = {
 
   // ===== 生成小怪 =====
   spawnEnemy(x, y, isElite){
-    const d = Player.data;
     const lv = this.getMonsterLevel();
     const baseHp = GAME_DATA.MONSTER_GROWTH.hp[lv-1];
     const baseAtk = GAME_DATA.MONSTER_GROWTH.atk[lv-1];
-    let hp = baseHp, atk = baseAtk, def = 0, size = 0.9;
-
+    let hp = baseHp, atk = baseAtk, def = 0;
+    let size = 0.62;
     if(isElite){
       hp = Math.round(baseHp * GAME_DATA.ELITE.hpMul);
       atk = Math.round(baseAtk * GAME_DATA.ELITE.atkMul);
       def = GAME_DATA.ELITE.defAdd;
-      size = 1.2;
+      size = 0.85;
     }
 
-    // 随机武功名（按等级抽）
     const skill = this.randomEnemySkill(lv);
+    const type = GAME_DATA.SKILL_TYPE_MAP[skill] || '拳法';
 
     this.enemies.push({
       x, y, homeX: x, homeY: y,
@@ -51,8 +54,10 @@ const Combat = {
       alive: true,
       isElite: !!isElite,
       name: isElite ? '精英' : '小怪',
-      skill, cd: 0,
-      bob: Math.random() * Math.PI * 2
+      skill, weaponType: GAME_DATA.WEAPON_BY_TYPE[type] || 'fist',
+      cd: 0,
+      bob: Math.random() * Math.PI * 2,
+      hitFlash: 0
     });
   },
 
@@ -92,67 +97,46 @@ const Combat = {
 
     this.boss = {
       x, y, homeX: x, homeY: y,
-      hp, maxHp: hp, atk, def, size: 1.5,
+      hp, maxHp: hp, atk, def, size: 1.05,
       speed: GAME_DATA.MONSTER_BASE.speed * spdMul,
       alive: true,
-      name: '红名高手',
+      name: streak > 0 ? '红名高手·狂' : '红名高手',
       skill: '降龙十八掌',
+      weaponType: 'fist',
       cd: 0, bob: 0,
-      passive: true,   // 初见被动
+      passive: streak === 0,   // 初见被动匿角落；重生后疯狗
+      aggro: streak > 0,
       streak,
-      spdMul
+      hitFlash: 0
     };
+    if(window.SFX) SFX.play('boss');
   },
 
-  // ===== 玩家攻击判定 =====
+  // ===== 玩家攻击判定（逐招独立冷却） =====
   updatePlayerAttack(dt, playerX, playerY, findNearestTarget){
-    const d = Player.data;
-    this.playerCd = Math.max(0, this.playerCd - dt);
+    // 冷却递减
+    for(const k in this.skillCd){
+      this.skillCd[k] -= dt;
+      if(this.skillCd[k] <= 0) delete this.skillCd[k];
+    }
+    this.normalCd = Math.max(0, this.normalCd - dt);
     this.playerAtkAnim = Math.max(0, this.playerAtkAnim - dt);
 
-    if(this.playerCd > 0) return;
-
-    const target = findNearestTarget(playerX, playerY, 70);
+    const target = findNearestTarget(playerX, playerY, 78);
     if(!target) return;
 
-    const skills = Player.getBattleSkills();
+    const skills = Player.getBattleSkills().filter(sk => !(this.skillCd[sk.name] > 0));
+
+    // 全冷却中 → 普攻
     if(skills.length === 0){
-      // 冇勾选任何外功，出普攻（弱）
-      this.playerCd = 0.8;
-      this.playerAtkAnim = 0.3;
-      this.dealDamage(target, 3, '普攻', false);
+      if(this.normalCd > 0) return;
+      this.normalCd = 0.8;
+      this.playerAtkAnim = 0.25;
+      this.dealDamage(target, 4, '普攻', false);
       return;
     }
-// 當打死一隻怪時（e.hp <= 0 且 e.alive）：
-if (e.hp <= 0 && e.alive) {
-  e.alive = false;
-  
-  const d = Player.data;
-  
-  // 1. 增加金錢與學點
-  d.money += e.isElite ? 25 : 5;
-  const xpGain = e.isElite ? 800 : 150;
-  Player.addXp(xpGain);
-  
-  // 2. 累計擊殺數
-  d.killCount = (d.killCount || 0) + 1;
-  
-  // 3. 呼叫 player.js 裡面的 rollDrop 獲取掉落物！
-  const drops = Player.rollDrop(e.isElite);
-  drops.forEach(dr => {
-    const res = Player.addItem(dr.name, dr.count);
-    if (res.ok) {
-      UI.showToast('獲得 ' + dr.name + ' x' + dr.count);
-    } else {
-      UI.showToast('背包已滿，' + dr.name + ' 掉落地上');
-    }
-  });
 
-  UI.showToast('獲得學點 +' + xpGain);
-  UI.updateHUD();
-}
-
-    // 加权随机选招（按级数权重，高阶低几率）
+    // 加权随机选招（按级数权重）
     const weights = skills.map(sk => GAME_DATA.SKILL_WEIGHT[sk.tier] || 1);
     const totalW = weights.reduce((a,b)=>a+b,0);
     let r = Math.random() * totalW;
@@ -162,14 +146,15 @@ if (e.hp <= 0 && e.alive) {
       if(r <= 0){ chosen = skills[i]; break; }
     }
 
-    // 冷却 = 该招级数冷却 × (1 - 冷却缩减)
+    // 该招进入独立冷却
     const baseCd = GAME_DATA.SKILL_CD[chosen.tier] || 1.0;
-    this.playerCd = baseCd * (1 - Player.getCdReduce());
+    this.skillCd[chosen.name] = baseCd * (1 - Player.getCdReduce());
     this.playerAtkAnim = 0.3;
 
     // 命中判定
     if(Math.random() > Player.getHitRate()){
-      this.addFloat(target.x, target.y - 60*target.size, 'MISS', '#90a4ae', 16);
+      this.addFloat(target.x, target.y - 60*target.size, 'MISS', '#90a4ae', 15);
+      if(window.SFX) SFX.play('miss');
       return;
     }
 
@@ -177,49 +162,58 @@ if (e.hp <= 0 && e.alive) {
     const power = GAME_DATA.SKILL_POWER[chosen.tier] || 1.0;
     const armMul = Player.getDamageMul();
     const rand = 0.85 + Math.random() * 0.3;
-    let dmg = Math.round(8 * power * armMul * rand);
+    let dmg = Math.round(10 * power * armMul * rand);
 
-    // 暴击 5%×1.5
     let crit = false;
     if(Math.random() < 0.05){ dmg = Math.round(dmg * 1.5); crit = true; }
 
     this.dealDamage(target, dmg, chosen.name, crit);
     Player.addProf(chosen.name, 1);
+    if(window.SFX) SFX.play(crit ? 'crit' : 'hit');
+  },
+
+  // 供 UI 查询某招冷却
+  getSkillCd(name){
+    return this.skillCd[name] || 0;
   },
 
   dealDamage(target, dmg, skillName, crit){
     const def = target.def || 0;
     const realDmg = Math.max(1, Math.round(dmg * (1 - def)));
     target.hp -= realDmg;
-    this.addFloat(target.x, target.y - 60*target.size, '-'+realDmg, crit?'#ff5252':'#ffffff', crit?20:18);
-    this.addFloat(target.x, target.y - 80*target.size, skillName, '#ffd54f', 13);
+    if(target.hitFlash !== undefined) target.hitFlash = 0.15;
+    this.addFloat(target.x, target.y - 62*target.size, '-'+realDmg, crit?'#ff5252':'#ffffff', crit?20:17);
+    if(skillName && skillName !== '普攻'){
+      this.addFloat(target.x, target.y - 82*target.size, skillName, '#ffd54f', 12);
+    }
+    // Boss 被打会还手
+    if(target === this.boss){ target.aggro = true; }
     if(target.hp <= 0){
       target.hp = 0;
       target.alive = false;
-      this.addFloat(target.x, target.y - 70*target.size, '倒地', '#ffd54f', 16);
     }
   },
 
   // ===== 敌人攻击玩家 =====
   updateEnemyAttack(dt, playerX, playerY){
-    const d = Player.data;
     if(this.invuln > 0){ this.invuln = Math.max(0, this.invuln - dt); }
 
-    // 小怪 / 精英
-    for(const e of this.enemies){
+    // 小怪 / 精英：追击 + 简单散开
+    const n = this.enemies.length;
+    for(let i=0;i<n;i++){
+      const e = this.enemies[i];
       if(!e.alive) continue;
       e.cd = Math.max(0, e.cd - dt);
+      e.hitFlash = Math.max(0, (e.hitFlash||0) - dt);
 
       const dist = Math.hypot(e.x - playerX, e.y - playerY);
-      if(dist > 70){
-        // 追（离开出生点 200 像素放弃）
+      if(dist > 66){
         const homeDist = Math.hypot(e.x - e.homeX, e.y - e.homeY);
-        if(homeDist < GAME_DATA.WAVE.chaseRange){
+        if(homeDist < GAME_DATA.WAVE.chaseRange || dist < 90){
           const dx = playerX - e.x, dy = playerY - e.y;
           e.x += dx/dist * e.speed * dt;
           e.y += dy/dist * e.speed * dt;
         } else {
-          // 返回原位
           const hdx = e.homeX - e.x, hdy = e.homeY - e.y;
           const hd = Math.hypot(hdx, hdy);
           if(hd > 2){
@@ -231,17 +225,30 @@ if (e.hp <= 0 && e.alive) {
         e.cd = 1.5;
         this.enemyHitPlayer(e, playerX, playerY);
       }
+
+      // 同类散开（避免叠在一起）
+      for(let j=i+1;j<n;j++){
+        const o = this.enemies[j];
+        if(!o.alive) continue;
+        const dx = e.x - o.x, dy = e.y - o.y;
+        const d = Math.hypot(dx, dy);
+        if(d > 0.01 && d < 26){
+          const push = (26 - d) * 0.5;
+          e.x += dx/d * push; e.y += dy/d * push;
+          o.x -= dx/d * push; o.y -= dy/d * push;
+        }
+      }
     }
 
     // Boss
     if(this.boss && this.boss.alive){
       const b = this.boss;
       b.cd = Math.max(0, b.cd - dt);
+      b.hitFlash = Math.max(0, (b.hitFlash||0) - dt);
       const dist = Math.hypot(b.x - playerX, b.y - playerY);
 
-      // 疯狗模式：主动追；被动模式：被打过先还手（用 lastHitTime 判断）
-      if(!b.passive || (b.passive && b.aggro)){
-        if(dist > 80){
+      if(!b.passive || b.aggro){
+        if(dist > 72){
           const dx = playerX - b.x, dy = playerY - b.y;
           b.x += dx/dist * b.speed * dt;
           b.y += dy/dist * b.speed * dt;
@@ -255,21 +262,23 @@ if (e.hp <= 0 && e.alive) {
 
   enemyHitPlayer(enemy, playerX, playerY){
     const d = Player.data;
-    // 玩家闪避
     if(Math.random() < Player.getDodge()){
-      this.addFloat(playerX, playerY - 60, 'MISS', '#69f0ae', 16);
+      this.addFloat(playerX, playerY - 60, '闪避', '#69f0ae', 15);
       this.healPlayer(GAME_DATA.HEAL.dodge);
+      Player.addProfMove(0.2);
+      if(window.SFX) SFX.play('dodge');
       return;
     }
-    // 伤害
     const reduce = Player.getDefReduce();
     let dmg = Math.round(enemy.atk * (1 - reduce));
     if(enemy.isElite) dmg = Math.round(dmg * 1.2);
     dmg = Math.max(1, dmg);
     d.hp -= dmg;
     this.addFloat(playerX, playerY - 60, '-'+dmg, '#ff5252', 16);
-    this.addFloat(enemy.x, enemy.y - 46, enemy.skill, '#ff9800', 12);
+    if(enemy.skill) this.addFloat(enemy.x, enemy.y - 46, enemy.skill, '#ff9800', 12);
+    Player.addProfInner(0.2);
     this.lastHitTime = performance.now();
+    if(window.SFX) SFX.play('hurt');
     if(d.hp <= 0){ d.hp = 0; this.playerDie(); }
   },
 
@@ -277,9 +286,9 @@ if (e.hp <= 0 && e.alive) {
   playerDie(){
     Player.applyDeathPenalty();
     const d = Player.data;
-    d.hp = Math.round(d.maxHp * 0.3); // 传回门派区，血剩 30%
+    d.hp = Math.round(d.maxHp * 0.3);
     this.invuln = 2;
-    // 位置由 main.js 处理（传回门派区）
+    if(window.SFX) SFX.play('die');
     if(window.Game && Game.onPlayerDeath) Game.onPlayerDeath();
   },
 
@@ -312,34 +321,7 @@ if (e.hp <= 0 && e.alive) {
 
   onBossKill(){
     this.healPlayer(GAME_DATA.HEAL.killBoss);
-  },
-
-  // ===== 擊殺敵人獲得學點（已內建） =====
-    OnEnemyKilled(enemy){
-    const d = Player.data;
-    d.money += enemy.isElite ? 25 : 4;
-    d.killCount++;
-    this.healPlayer(0.01);
-
-    // 精準補上學點掉落：小怪 +2、精英 +6、Boss +20
-    let learnPointReward = 2;
-    if (enemy.isBoss) {
-        learnPointReward = 20;
-    } else if (enemy.isElite) {
-        learnPointReward = 6;
-    }
-    d.learnPoints = (d.learnPoints || 0) + learnPointReward;
-
-    const drops = Player.rollDrop(enemy.isElite, undefined);
-    drops.forEach(dr => {
-      const r = Player.addItem(dr.name, dr.count);
-      if(r.ok) UI.showToast('获得 '+dr.name);
-      else UI.showToast('背包满，掉落留喺地上');
-    });
-    
-    UI.updateHUD();
   }
-
 };
 
 window.Combat = Combat;
