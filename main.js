@@ -420,7 +420,12 @@ const Game = {
     d.bossStreak = Math.min(5, d.bossStreak + 1);
     Combat.onBossKill();
     Player.addXp(GAME_DATA.XP_DROP.boss);
-    Combat.addFloat(this.playerPos.x, this.playerPos.y - 90, '+'+GAME_DATA.XP_DROP.boss+' 学点', '#ffd54f', 20);
+     // 随机加1点属性
+const attrs = ['arm','bone','agi','luck','wit'];
+Player.addAttr(attrs[Math.floor(Math.random()*5)], 1);
+// 必掉属性丹
+Player.addItem('属性丹', 1);
+    Combat.addFloat(this.playerPos.x, this.playerPos.y - 90, '+'+GAME_DATA.XP_DROP.boss+' 学点', '#ffd54f', 200);
     if(window.SFX) SFX.play('win');
     const drops = Player.rollDrop(false, d.bossStreak);
     drops.forEach(dr => {
