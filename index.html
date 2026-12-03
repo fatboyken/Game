@@ -38,6 +38,24 @@
   .side-btn.bag-full{border-color:#ff1744;background:rgba(255,23,68,0.2)}
   .side-btn.bag-full .icon{color:#ff1744}
 
+  /* 武功格等级色 */
+  .skill-cell.tier1{border-color:#8d6e63}
+  .skill-cell.tier2{border-color:#90a4ae}
+  .skill-cell.tier3{border-color:#4fc3f7}
+  .skill-cell.tier4{border-color:#ba68c8}
+  .skill-cell.tier5{border-color:#ffd54f;box-shadow:0 0 8px rgba(255,213,79,0.35)}
+  .tier-tag{position:absolute;top:2px;right:4px;font-size:9px;color:#ffd54f;line-height:1}
+  .passive-tag{font-size:8px;color:#90a4ae;line-height:1;margin-top:1px}
+
+  /* 标题画面 */
+  #title-screen{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 35%,#2c2016 0%,#14100c 70%);display:none;align-items:center;justify-content:center;z-index:300;flex-direction:column}
+  #title-screen.show{display:flex}
+  .title-logo{color:#ffd54f;font-size:44px;font-weight:bold;letter-spacing:6px;text-shadow:0 0 24px rgba(255,180,60,0.4);font-family:"PingFang HK","Microsoft JhengHei",serif}
+  .title-sub{color:#b0a184;font-size:14px;margin-top:10px;letter-spacing:3px}
+  #btn-start{margin-top:46px;padding:14px 54px;background:linear-gradient(180deg,#8e2424,#6a1a1a);border:1px solid #ffd54f;border-radius:8px;color:#ffd54f;font-size:19px;letter-spacing:6px;cursor:pointer;font-family:inherit}
+  #btn-start:active{transform:scale(0.96)}
+  .title-tips{margin-top:40px;color:#8a7a62;font-size:12px;line-height:1.9;text-align:center}
+
   /* 传送点提示 */
   #tp-hint{position:absolute;left:50%;transform:translateX(-50%);bottom:100px;background:rgba(0,0,0,0.8);color:#90caf9;font-size:12px;padding:4px 12px;border-radius:12px;display:none}
 
@@ -119,6 +137,7 @@
   <div id="bottom-bar">
     <div id="skill-box"></div>
     <div id="side-btns">
+      <div class="side-btn" id="btn-mute"><span class="icon">🔊</span>音效</div>
       <div class="side-btn" id="btn-bag"><span class="icon">🎒</span>背包</div>
       <div class="side-btn" id="btn-char"><span class="icon">👤</span>人物</div>
     </div>
@@ -169,12 +188,25 @@
 
 <div id="toast"></div>
 
+<!-- 标题画面 -->
+<div id="title-screen">
+  <div class="title-logo">江湖小虾米</div>
+  <div class="title-sub">金庸群侠 · 竖屏挂机江湖</div>
+  <button id="btn-start">进 入 江 湖</button>
+  <div class="title-tips">
+    手指按住屏幕任意位置拖动 = 移动（浮动摇杆）<br>
+    打怪自动出招 · 打怪掉学点/残章/拜师帖<br>
+    集齐拜师帖去门派区拜入五大门派
+  </div>
+</div>
+
 <!-- 模块引入 -->
 <script src="data.js"></script>
 <script src="player.js"></script>
 <script src="combat.js"></script>
 <script src="map.js"></script>
 <script src="ui.js"></script>
+<script src="sound.js"></script>
 <script src="main.js"></script>
 </body>
 </html>
