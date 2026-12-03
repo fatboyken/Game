@@ -395,12 +395,12 @@ const Game = {
   onEnemyKilled(enemy){
     const d = Player.data;
     d.money += enemy.isElite ? 50 : 15;
-     Player.addXp(enemy.isElite ? 50 : 10);
+     Player.addXp(enemy.isElite ? 50 : 20);
     d.killCount++;
     Combat.healPlayer(0.01);
     const xpGain = enemy.isElite ? GAME_DATA.XP_DROP.elite : GAME_DATA.XP_DROP.mob;
     Player.addXp(xpGain);
-    Combat.addFloat(enemy.x, enemy.y - 95*enemy.size, '+'+xpGain+' 学点', '#ffd54f', 12);
+    Combat.addFloat(enemy.x, enemy.y - 95*enemy.size, '+'+xpGain+' 学点', '#ffd54f', 30);
     const drops = Player.rollDrop(enemy.isElite, undefined);
     if(drops.length > 0){
       if(window.SFX) SFX.play('drop');
@@ -420,7 +420,7 @@ const Game = {
     d.bossStreak = Math.min(5, d.bossStreak + 1);
     Combat.onBossKill();
     Player.addXp(GAME_DATA.XP_DROP.boss);
-    Combat.addFloat(this.playerPos.x, this.playerPos.y - 90, '+'+GAME_DATA.XP_DROP.boss+' 学点', '#ffd54f', 13);
+    Combat.addFloat(this.playerPos.x, this.playerPos.y - 90, '+'+GAME_DATA.XP_DROP.boss+' 学点', '#ffd54f', 20);
     if(window.SFX) SFX.play('win');
     const drops = Player.rollDrop(false, d.bossStreak);
     drops.forEach(dr => {
