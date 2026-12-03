@@ -457,6 +457,11 @@ const Game = {
   },
 
   updateChallenge(dt){
+  if(this.keys.up) { // 按上键直接退出挑战
+    this.scene = 'normal'; this.challenge = null; 
+    GameMap.enterSect(); this.playerPos = {x:200,y:400}; return;
+  }
+  // ...原有代码
     const c = this.challenge;
     if(!c) return;
 
