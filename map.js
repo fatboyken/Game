@@ -550,46 +550,7 @@ const GameMap = {
 
   // ============ 火柴人渲染（玩家/怪/Boss/NPC 共用） ============
   // opts: {x, y, s, color, t, atk, weapon, headband, horns, aura, hitFlash, sitting, kind, idle, facing}
-  drawFigure(ctx, opt) {
-  const {x, y, s, color, t, atk, weapon, sitting} = opt;
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  ctx.beginPath(); ctx.ellipse(x, y+2, 15*s, 5*s, 0, 0, Math.PI*2); ctx.fill();
-  
-  if (sitting) {
-    ctx.fillStyle = color; ctx.fillRect(x-12*s, y-16*s, 24*s, 16*s);
-    ctx.fillStyle = '#ffcc80'; ctx.fillRect(x-7*s, y-28*s, 14*s, 14*s);
-    return;
-  }
-
-  const legSwing = Math.sin(t*8) * 3 * s;
-  ctx.fillStyle = '#222';
-  ctx.fillRect(x - 8*s + legSwing, y - 12*s, 6*s, 12*s);
-  ctx.fillRect(x + 2*s - legSwing, y - 12*s, 6*s, 12*s);
-
-  ctx.fillStyle = color;
-  ctx.fillRect(x - 8*s, y - 30*s, 16*s, 18*s);
-  ctx.fillStyle = '#fff'; ctx.fillRect(x - 8*s, y - 20*s, 16*s, 2*s);
-
-  ctx.fillStyle = '#ffcc80'; ctx.fillRect(x - 7*s, y - 44*s, 14*s, 14*s);
-  ctx.fillStyle = color; ctx.fillRect(x - 8*s, y - 46*s, 16*s, 4*s);
-  ctx.fillStyle = '#000';
-  ctx.fillRect(x - 4*s, y - 38*s, 2*s, 2*s);
-  ctx.fillRect(x + 2*s, y - 38*s, 2*s, 2*s);
-
-  ctx.fillStyle = color;
-  if(atk > 0){
-    const reach = 15 * s * Math.sin(atk*Math.PI);
-    ctx.fillRect(x + 8*s, y - 28*s + reach, 4*s, 14*s);
-  } else {
-    ctx.fillRect(x - 12*s, y - 28*s, 4*s, 14*s);
-    ctx.fillRect(x + 8*s, y - 28*s, 4*s, 14*s);
-  }
-  
-  if (weapon && weapon !== 'fist' && atk > 0) {
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(x + 10*s, y - 28*s + 15*s*Math.sin(atk*Math.PI), 2*s, 20*s);
-  }
-},
+    drawFigure(ctx, o){
     const x = o.x, y = o.y, s = o.s || 1;
     const t = o.t || 0;
     const color = o.hitFlash > 0 ? '#ffffff' : (o.color || '#fff');
