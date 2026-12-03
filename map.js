@@ -15,6 +15,9 @@ const GameMap = {
     const scenes = ['bridge','forest','cliff'];
     this.currentScene = scenes[Math.floor(Math.random()*scenes.length)];
     Combat.reset();
+     // 【新增這行】每次進入打怪區，波次歸零，避免難度累積太高
+    Player.data.waveCount = 0; 
+
     // 生成第一波
     Game.spawnWave();
     // Boss 位置
