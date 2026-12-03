@@ -9,6 +9,24 @@ const UI = {
   openModal(id){ document.getElementById(id).classList.add('show'); },
   closeModal(id){ document.getElementById(id).classList.remove('show'); },
 
+  // 绑定底部按钮（由 main.js init 调用一次）
+  bindButtons(){
+    document.getElementById('btn-bag').onclick = () => { this.openBag(); if(window.SFX) SFX.play('ui'); };
+    document.getElementById('btn-char').onclick = () => { this.openCharPanel(); if(window.SFX) SFX.play('ui'); };
+    const muteBtn = document.getElementById('btn-mute');
+    if(muteBtn){
+      muteBtn.onclick = () => {
+        const muted = SFX.toggleMute();
+        muteBtn.querySelector('.icon').textContent = muted ? '🔇' : '🔊';
+        if(!muted) SFX.play('ui');
+      };
+      muteBtn.querySelector('.icon').textContent = SFX.muted ? '🔇' : '🔊';
+    }
+    document.querySelectorAll('[data-close]').forEach(el => {
+      el.onclick = () => this.closeModal(el.dataset.close);
+    });
+  },
+
   showToast(msg, dur){
     const t = document.getElementById('toast');
     t.textContent = msg; t.classList.add('show');
@@ -50,29 +68,29 @@ const UI = {
     let cells = [];
 
     if(!sect){
-      // 未拜师：只显示小虾米拳
+      // 未拜师：小虾米拳
       const sk = d.skills['小虾米拳'];
-      if(sk) cells.push({ char:'小', cd:0, passive:false });
+      if(sk) cells.push({ char:'小', tier: sk.tier, cd: this.getSkillCd(sk.name), passive:false });
     } else {
-      // 四个勾选外功
+      // 四个勾选外功（逐招独立冷却显示）
       const battle = Player.getBattleSkills();
       for(let i=0;i<4;i++){
         const sk = battle[i];
         if(sk){
-          cells.push({ char: sk.name[0], cd: this.getSkillCd(sk.name), passive:false });
+          cells.push({ char: sk.name[0], tier: sk.tier, cd: this.getSkillCd(sk.name), passive:false });
         } else {
-          cells.push({ char:'—', cd:0, passive:false, empty:true });
+          cells.push({ char:'—', tier:0, cd:0, passive:false, empty:true });
         }
       }
-      // 内功、身法
+      // 内功、身法（被动）
       const inner = d.skills[sect.inner];
       const move = d.skills[sect.movement];
-      if(inner) cells.push({ char: sect.inner[0], passive:true });
-      if(move) cells.push({ char: sect.movement[0], passive:true });
+      if(inner) cells.push({ char: sect.inner[0], tier: inner.tier, passive:true });
+      if(move) cells.push({ char: sect.movement[0], tier: move.tier, passive:true });
     }
 
     // 简单 diff，避免每帧重建
-    const key = JSON.stringify(cells.map(c => c.char + (c.cd>0?Math.ceil(c.cd):'')));
+    const key = JSON.stringify(cells.map(c => c.char + c.tier + (c.cd>0?Math.ceil(c.cd*10):'')));
     if(key === this.lastSkillRender) return;
     this.lastSkillRender = key;
 
@@ -80,21 +98,21 @@ const UI = {
     cells.forEach(c => {
       const div = document.createElement('div');
       div.className = 'skill-cell' + (c.cd > 0 ? ' cooling' : '') + (c.passive ? ' passive' : '');
+      if(c.tier > 0 && !c.passive) div.classList.add('tier' + Math.min(5, c.tier));
       if(c.empty) div.style.opacity = '0.3';
-      if(c.cd > 0){
-        div.innerHTML = `<div class="cd-text">${c.cd.toFixed(1)}</div><div class="skill-char">${c.char}</div>`;
-      } else {
-        div.innerHTML = `<div class="skill-char">${c.char}</div>`;
-      }
+      let html = '';
+      if(c.cd > 0) html += `<div class="cd-text">${c.cd.toFixed(1)}</div>`;
+      html += `<div class="skill-char">${c.char}</div>`;
+      if(c.passive) html += `<div class="passive-tag">被动</div>`;
+      else if(c.tier > 0) html += `<div class="tier-tag">${c.tier}</div>`;
+      div.innerHTML = html;
       box.appendChild(div);
     });
   },
 
   getSkillCd(name){
-    // 由 combat 提供（近似：玩家冷却全局，但显示按该招）
     if(!window.Combat) return 0;
-    // 简化：用玩家当前冷却近似（实际逐招独立，这里展示全局近似值）
-    return Combat.playerCd > 0 ? Combat.playerCd : 0;
+    return Combat.getSkillCd(name);
   },
 
   // ===== 人物面板 =====
