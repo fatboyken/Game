@@ -287,18 +287,12 @@ const Player = {
 
   // ===== 装备（勾选） =====
   equipSkill(name){
-    const d = this.data;
-    const sk = d.skills[name];
-    if(!sk) return { ok:false, msg:'未学' };
-    if(sk.type === '内功' || sk.type === '身法'){
-      return { ok:false, msg:'内功身法被动，唔使勾选' };
-    }
-    if(d.equipped.includes(name)) return { ok:false, msg:'已勾选' };
-    if(d.equipped.length >= 4) return { ok:false, msg:'最多勾选4招' };
-    d.equipped.push(name);
-    this.save();
-    return { ok:true };
-  },
+  const d = this.data;
+  if(Player.getSkillCap(name) === 0) return { ok:false, msg:'未解锁' };
+  if(d.equipped.length >= 4) return { ok:false, msg:'最多勾选4招' };
+  if(!d.equipped.includes(name)) d.equipped.push(name);
+  this.save(); return { ok:true };
+},
 
   unequipSkill(name){
     const d = this.data;
