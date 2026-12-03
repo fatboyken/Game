@@ -1,5 +1,6 @@
 /* ============================================================
    data.js — 所有静态数据：门派、招式、数值、掉落、地图、称号
+   （平衡修订版：前期緩坡、掉率提升、場景裝飾數據）
    ============================================================ */
 
 const GAME_DATA = {};
@@ -16,33 +17,49 @@ GAME_DATA.SKILL_WEIGHT    = [40, 30, 18, 9, 3];          // 各级出招权重
 GAME_DATA.SKILL_CD        = [1.0, 1.3, 1.7, 2.2, 3.0];   // 各级冷却（秒）
 GAME_DATA.XIAOXIAMI_COEF  = 0.6; // 小虾米拳门槛系数
 
+// ===== 学点掉落（打怪） =====
+GAME_DATA.XP_DROP = { mob: 2, elite: 6, boss: 20 };
+
 // ===== 残章/秘籍/宝典加熟练度 =====
 GAME_DATA.BOOK_PROF = { '残章': 10, '秘籍': 50, '宝典': 250 };
 
 // ===== 九大类 =====
 GAME_DATA.BOOK_CATEGORIES = ['拳法','指法','掌法','剑法','刀法','棍法','鞭法','身法','内功'];
 
-// ===== 掉落权重（总池 1000 份，方便计） =====
-// 残章 6% = 60，秘籍 8% = 80，宝典 2% = 20，其余唔掉
-// 残章内部：七大类各 8 份，身法/内功各 2 份（合共 60）
+// ===== 武器画法（按武功类型） =====
+GAME_DATA.WEAPON_BY_TYPE = {
+  '剑法': 'sword',   // 幼长白线
+  '刀法': 'blade',   // 粗短线
+  '棍法': 'staff',   // 长棍
+  '鞭法': 'whip',    // 波浪线
+  '拳法': 'fist', '掌法': 'fist', '指法': 'fist'
+};
+
+// 从所有门派招式建「招式名 → 类型」查询表
+GAME_DATA.SKILL_TYPE_MAP = {};
+GAME_DATA.SECTS_SOURCE = null; // 占位，下面填完门派后生成
+
+// ===== 掉落权重（总池 1000 份） =====
+// 残章 10% = 100，秘籍 8% = 80，宝典 2.5% = 25
 GAME_DATA.DROP = {
   '残章': {
-    totalWeight: 60,
-    inner: { '拳法':8,'指法':8,'掌法':8,'剑法':8,'刀法':8,'棍法':8,'鞭法':8,'身法':2,'内功':2 }
+    totalWeight: 100,
+    inner: { '拳法':14,'指法':14,'掌法':14,'剑法':14,'刀法':14,'棍法':14,'鞭法':14,'身法':1,'内功':1 }
   },
   '秘籍': {
     totalWeight: 80,
     inner: { '拳法':10,'指法':10,'掌法':10,'剑法':10,'刀法':10,'棍法':10,'鞭法':10,'身法':5,'内功':5 }
   },
   '宝典': {
-    totalWeight: 20,
-    inner: { '拳法':2.5,'指法':2.5,'掌法':2.5,'剑法':2.5,'刀法':2.5,'棍法':2.5,'鞭法':2.5,'身法':1.25,'内功':1.25 }
+    totalWeight: 25,
+    inner: { '拳法':3,'指法':3,'掌法':3,'剑法':3,'刀法':3,'棍法':3,'鞭法':3,'身法':0.5,'内功':0.5 }
   }
 };
-GAME_DATA.DROP_TOTAL_WEIGHT = 1000; // 总池
+GAME_DATA.DROP_TOTAL_WEIGHT = 1000;
 
 // ===== 拜师帖 =====
 GAME_DATA.JOIN_TICKET_DROP_RATE = 0.08; // 未拜师时，每杀一只小怪 8%
+GAME_DATA.JOIN_TICKET_PITY = 10;        // 最多 10 杀必掉一张（保底）
 
 // ===== 五属性 =====
 GAME_DATA.ATTRS = [
@@ -63,24 +80,24 @@ GAME_DATA.BAG_TEMP = 3;
 GAME_DATA.BAG_UP_COST = [50, 100, 200, 400]; // 31-40 / 41-50 / 51-60 / 61-70
 GAME_DATA.BAG_UP_MAX = 70;
 
-// ===== 小怪 / 精英 / Boss 基础值（1级） =====
+// ===== 小怪 / 精英 / Boss 基础值（1-5级） =====
 GAME_DATA.MONSTER_BASE = {
-  hp: 30, atk: 2, def: 0, speed: 40
+  hp: 50, atk: 3, def: 0, speed: 55
 };
 GAME_DATA.MONSTER_GROWTH = {
-  hp: [50, 70, 100, 140, 180],
-  atk: [2, 3, 4, 5, 6]
+  hp: [50, 65, 85, 110, 145],
+  atk: [3, 4, 5, 6, 7]
 };
-GAME_DATA.ELITE = { hpMul: 3, atkMul: 1.5, defAdd: 0.1 };
-GAME_DATA.BOSS = { mul: 1.8 }; // Boss = 精英 ×1.8
+GAME_DATA.ELITE = { hpMul: 3, atkMul: 1.4, defAdd: 0.08 };
+GAME_DATA.BOSS = { mul: 1.6 }; // Boss = 精英 ×1.6
 
 // Boss 连杀成长
 GAME_DATA.BOSS_STREAK = [
   { hp:1.0,  atk:1.0,  def:1.0,  spd:1.0,  drop:null },
-  { hp:1.2,  atk:1.15, def:1.1,  spd:1.05, drop:null },
-  { hp:1.5,  atk:1.3,  def:1.2,  spd:1.10, drop:'+1残章' },
-  { hp:1.9,  atk:1.5,  def:1.3,  spd:1.15, drop:'+1秘籍', rare:0.02 },
-  { hp:2.4,  atk:1.75, def:1.4,  spd:1.20, drop:'+1秘籍', rare:0.06 },
+  { hp:1.2,  atk:1.12, def:1.1,  spd:1.05, drop:null },
+  { hp:1.5,  atk:1.25, def:1.2,  spd:1.10, drop:'+1残章' },
+  { hp:1.9,  atk:1.45, def:1.3,  spd:1.15, drop:'+1秘籍', rare:0.02 },
+  { hp:2.4,  atk:1.7,  def:1.4,  spd:1.20, drop:'+1秘籍', rare:0.06 },
   { hp:3.0,  atk:2.0,  def:1.5,  spd:1.25, drop:'+1秘籍', rare:0.12 }
 ];
 
@@ -88,7 +105,9 @@ GAME_DATA.BOSS_STREAK = [
 GAME_DATA.WAVE = {
   min: 3, max: 10, nextDelay: 5, eliteEvery: 5,
   eliteEscortMin: 3, eliteEscortMax: 5,
-  chaseRange: 200
+  chaseRange: 200,
+  earlyWaves: 3,   // 前 3 波數量減少（新手緩坡）
+  earlyMin: 2, earlyMax: 4
 };
 
 // ===== 回血 =====
@@ -179,6 +198,12 @@ GAME_DATA.SECTS = [
   }
 ];
 
+// 生成 招式名 → 类型 查询表
+GAME_DATA.SECTS.forEach(s => {
+  s.outerA.forEach(o => GAME_DATA.SKILL_TYPE_MAP[o.name] = o.type);
+  s.outerB.forEach(o => GAME_DATA.SKILL_TYPE_MAP[o.name] = o.type);
+});
+
 // ===== 初始武功 =====
 GAME_DATA.STARTER_SKILL = {
   name:'小虾米拳', type:'拳法', branch:'starter', tier:0
@@ -206,7 +231,7 @@ GAME_DATA.MASTER_REWARD = [
 GAME_DATA.FIVE_PEAKS = [
   { name:'王重阳', skill:'先天功',   type:'掌法', color:'#ffd54f' },
   { name:'黄药师', skill:'弹指神通', type:'指法', color:'#90caf9' },
-  { name:'欧阳锋', skill:'蛤蟆功',   type:'掌法', color:'#a1887f' },
+  { name:'欧阳锋', skill:'蛤蟆功',   type:'掌法', color:'#9ccc65' },
   { name:'段智兴', skill:'一阳指',   type:'指法', color:'#ffcc80' },
   { name:'洪七公', skill:'降龙十八掌', type:'掌法', color:'#e0e0e0' }
 ];
@@ -218,81 +243,106 @@ GAME_DATA.HUASHAN_REPEAT_REWARD = { pills:1, books:1, money:5000 };
 GAME_DATA.HUASHAN_LEVEL_GROWTH = [
   { maxLv:10, mul:0.08 }, { maxLv:20, mul:0.05 }, { maxLv:999, mul:0.03 }
 ];
+GAME_DATA.HUASHAN_MAX_PLAYER_LOCK = 2; // 最多 2 个 NPC 同时锁定玩家
 
 // ===== 武林至尊奖励 =====
 GAME_DATA.WULIN_REWARD = { xp:100000, pills:5 };
 
-// ===== 三场景（用障碍矩形表示，单位：画布像素） =====
-// 每个障碍 {x,y,w,h}，玩家不可穿过
+// ===== 三场景（障碍矩形，单位：画布像素；装饰纯画不碰撞） =====
 GAME_DATA.MAPS = {
-  // 场景1：独木桥峡谷
+  // 场景1：独木桥峡谷 —— 两侧岩壁夹出走廊，中间深渊只有木桥可过
   bridge: {
     name:'独木桥峡谷',
-    bgColor:'#3a2a2a',
-    gridColor:'#4a3a3a',
+    ground:['#4a3a28','#54432e'],       // 地面渐变色
+    wall:['#3a2c1c','#2a1f12'],         // 岩壁色
+    chasm:{ y:320, h:120 },             // 深渊带
+    bridge:{ x:160, w:80 },               // 木桥（唯一通道）
     obstacles:[
-      { x:0,   y:60,  w:150, h:250 },   // 左上悬崖
-      { x:250, y:410, w:150, h:250 },   // 右下悬崖
-      { x:150, y:300, w:100, h:80 }     // 独木桥（窄通道）
+      { x:0,   y:0,   w:110, h:720 },    // 左岩壁
+      { x:290, y:0,   w:110, h:720 },    // 右岩壁
+      { x:0,   y:320, w:160, h:120 },    // 深渊左段
+      { x:240, y:320, w:160, h:120 }     // 深渊右段
     ],
-    bridge:{ x:150, y:300, w:100, h:80 },
-    spawnSide:'top',   // 玩家开局喺上方，怪喺下方
-    bossPos:{ x:320, y:600 },
-    enemyZone:{ x:200, y:450, w:180, h:200 }
+    playerSpawn:{ x:200, y:640 },
+    bossPos:{ x:200, y:110 },
+    enemyZone:{ x:125, y:80, w:150, h:190 },
+    decor:{
+      rocks:[{x:130,y:250,s:1},{x:270,y:500,s:0.8},{x:135,y:560,s:0.7},{x:262,y:180,s:0.9}],
+      grass:[{x:150,y:200},{x:250,y:240},{x:145,y:480},{x:255,y:580},{x:200,y:180},{x:180,y:520}],
+      banners:[{x:160,y:315},{x:240,y:315}]
+    }
   },
-  // 场景2：密林埋伏
+  // 场景2：密林埋伏 —— 开阔草地，大石卡位，树丛环绕
   forest: {
     name:'密林埋伏',
-    bgColor:'#2a3a2a',
-    gridColor:'#3a4a3a',
+    ground:['#2e4028','#38502f'],
+    wall:null,
+    chasm:null,
+    bridge:null,
     obstacles:[
-      { x:60,  y:120, w:90,  h:90 }    // 大石（卡位）
+      { x:60,  y:210, w:80, h:64, kind:'rock' },
+      { x:250, y:390, w:90, h:72, kind:'rock' },
+      { x:95,  y:500, w:70, h:56, kind:'rock' }
     ],
-    trees:[
-      {x:40,y:80},{x:350,y:100},{x:30,y:600},{x:360,y:580},{x:200,y:50}
-    ],
-    spawnSide:'bottom',
-    bossPos:{ x:340, y:120 },
-    enemyZone:{ x:80, y:200, w:240, h:280 }
+    playerSpawn:{ x:200, y:640 },
+    bossPos:{ x:320, y:120 },
+    enemyZone:{ x:70, y:100, w:260, h:220 },
+    decor:{
+      trees:[{x:36,y:90,s:1.2},{x:364,y:80,s:1},{x:30,y:330,s:0.9},{x:368,y:330,s:1.1},{x:40,y:620,s:1},{x:360,y:610,s:1.2},{x:120,y:60,s:0.8},{x:290,y:56,s:0.9}],
+      grass:[{x:160,y:180},{x:230,y:150},{x:180,y:330},{x:260,y:300},{x:150,y:430},{x:240,y:520},{x:190,y:580},{x:300,y:200},{x:110,y:300}],
+      flowers:[{x:170,y:220},{x:250,y:250},{x:140,y:380},{x:280,y:470},{x:200,y:480}]
+    }
   },
-  // 场景3：断崖回廊
+  // 场景3：断崖回廊 —— 横向深渊拦腰，只余左右窄路可绕行
   cliff: {
     name:'断崖回廊',
-    bgColor:'#3a2a2a',
-    gridColor:'#4a3a3a',
+    ground:['#463a30','#51443a'],
+    wall:null,
+    chasm:{ y:330, h:70 },
+    bridge:null,
     obstacles:[
-      { x:0,   y:330, w:120, h:60 },   // 中间横向悬崖左段
-      { x:280, y:330, w:120, h:60 }    // 中间横向悬崖右段
+      { x:70, y:330, w:260, h:70 }         // 深渊中段（左右留窄路）
     ],
-    spawnSide:'top',
-    bossPos:{ x:200, y:620 },
-    enemyZone:{ x:60, y:120, w:280, h:180 }
+    playerSpawn:{ x:200, y:640 },
+    bossPos:{ x:200, y:90 },
+    enemyZone:{ x:70, y:80, w:260, h:190 },
+    decor:{
+      rocks:[{x:60,y:300,s:0.9},{x:330,y:310,s:1},{x:80,y:430,s:0.7},{x:320,y:420,s:0.8},{x:50,y:180,s:0.8},{x:350,y:190,s:0.7}],
+      grass:[{x:150,y:260},{x:260,y:280},{x:120,y:470},{x:250,y:460},{x:180,y:560},{x:300,y:560},{x:30,y:480},{x:370,y:470}],
+      bones:[{x:180,y:355},{x:230,y:365}]
+    }
   }
 };
 
 // ===== 传送点 =====
 GAME_DATA.TELEPORT = {
-  huntZone:  { x:200, y:680 }, // 打怪区下方（去门派区）
-  sectZone:  { x:200, y:60  }, // 门派区上方（去打怪区）
+  huntZone:  { x:200, y:672 }, // 打怪区下方（去门派区）
+  sectZone:  { x:200, y:64  }, // 门派区上方（去打怪区）
   huashanGate:{ x:200, y:640 } // 门派区下方，解锁后出现
 };
 
 // ===== 门派区装饰（纯装饰，唔阻路） =====
 GAME_DATA.SECT_DECO = {
-  bgColor:'#2a3a2a',
-  gridColor:'#3a4a3a',
-  houses:[ {x:80,y:180,w:70,h:50},{x:250,y:150,w:80,h:55},{x:150,y:420,w:90,h:60} ],
-  mountains:[ {x:60,y:80,s:1},{x:340,y:90,s:0.8} ],
-  river:{ points:[{x:0,y:560},{x:120,y:530},{x:260,y:570},{x:400,y:540}] }
+  ground:['#31402c','#3a4d33'],
+  houses:[
+    {x:60,  y:170, w:76, h:54, roof:'#5a3a28'},
+    {x:264, y:150, w:80, h:56, roof:'#5a3a28'},
+    {x:150, y:430, w:96, h:62, roof:'#6a4030'}
+  ],
+  trees:[{x:40,y:100,s:1.1},{x:360,y:96,s:0.9},{x:36,y:400,s:1},{x:362,y:420,s:1.1}],
+  mountains:[{x:70,y:30,s:1},{x:330,y:26,s:0.85}],
+  river:{ points:[{x:0,y:585},{x:110,y:560},{x:260,y:600},{x:400,y:570}] },
+  lanterns:[{x:120,y:280},{x:280,y:280},{x:200,y:380}],
+  path:[{x:200,y:120},{x:200,y:200},{x:200,y:280},{x:200,y:360},{x:200,y:430}]
 };
 
-// ===== NPC 位置（门派区） =====
+// ===== NPC（门派区；kind 决定火柴人造型） =====
 GAME_DATA.SECT_NPCS = [
-  { id:'master',  name:'掌门',  x:110, y:300, icon:'🧙', action:'join' },
-  { id:'trainer', name:'教头',  x:200, y:300, icon:'🥋', action:'upgrade' },
-  { id:'crafter', name:'铁匠',  x:290, y:300, icon:'⚒️', action:'craft' },
-  { id:'meditate',name:'修炼',  x:200, y:450, icon:'🧘', action:'meditate' },
-  { id:'challenge',name:'挑战', x:200, y:180, icon:'⚔️', action:'challenge' }
+  { id:'challenge', name:'挑战', x:200, y:170, kind:'challenge', color:'#ef5350', action:'challenge' },
+  { id:'master',  name:'掌门',  x:104, y:300, kind:'master',  color:'#ffd54f', action:'join' },
+  { id:'trainer', name:'教头',  x:200, y:300, kind:'trainer', color:'#90caf9', action:'upgrade' },
+  { id:'crafter', name:'铁匠',  x:294, y:300, kind:'crafter', color:'#bcaaa4', action:'craft' },
+  { id:'meditate',name:'修炼',  x:200, y:528, kind:'meditate',color:'#69f0ae', action:'meditate' }
 ];
 
 window.GAME_DATA = GAME_DATA;
