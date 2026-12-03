@@ -123,6 +123,34 @@ const Combat = {
       this.dealDamage(target, 3, '普攻', false);
       return;
     }
+// 當打死一隻怪時（e.hp <= 0 且 e.alive）：
+if (e.hp <= 0 && e.alive) {
+  e.alive = false;
+  
+  const d = Player.data;
+  
+  // 1. 增加金錢與學點
+  d.money += e.isElite ? 25 : 5;
+  const xpGain = e.isElite ? 800 : 150;
+  Player.addXp(xpGain);
+  
+  // 2. 累計擊殺數
+  d.killCount = (d.killCount || 0) + 1;
+  
+  // 3. 呼叫 player.js 裡面的 rollDrop 獲取掉落物！
+  const drops = Player.rollDrop(e.isElite);
+  drops.forEach(dr => {
+    const res = Player.addItem(dr.name, dr.count);
+    if (res.ok) {
+      UI.showToast('獲得 ' + dr.name + ' x' + dr.count);
+    } else {
+      UI.showToast('背包已滿，' + dr.name + ' 掉落地上');
+    }
+  });
+
+  UI.showToast('獲得學點 +' + xpGain);
+  UI.updateHUD();
+}
 
     // 加权随机选招（按级数权重，高阶低几率）
     const weights = skills.map(sk => GAME_DATA.SKILL_WEIGHT[sk.tier] || 1);
