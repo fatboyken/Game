@@ -395,7 +395,7 @@ const Game = {
   onEnemyKilled(enemy){
     const d = Player.data;
     d.money += enemy.isElite ? 50 : 15;
-     Player.addXp(enemy.isElite ? 50 : 20);
+     Player.addXp(enemy.isElite ? 90 : 30);
     d.killCount++;
     Combat.healPlayer(0.01);
     const xpGain = enemy.isElite ? GAME_DATA.XP_DROP.elite : GAME_DATA.XP_DROP.mob;
