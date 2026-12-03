@@ -394,7 +394,7 @@ const Game = {
   // ===== 击杀奖励（学点 + 铜钱 + 掉落） =====
   onEnemyKilled(enemy){
     const d = Player.data;
-    d.money += enemy.isElite ? 150 : 70);
+    d.money += enemy.isElite ? 150 : 70;
     Player.addXp(enemy.isElite ? 200 : 90);
     d.killCount++;
     Combat.healPlayer(0.01);
