@@ -118,7 +118,8 @@ const UI = {
   // ===== 人物面板 =====
   openCharPanel(){
     const d = Player.data;
-    document.getElementById('char-name').textContent = d.name;
+       d.equipped = d.equipped.filter(n => Player.getSkillCap(n) > 0); // 👈 加呢行
+  document.getElementById('char-name').textContent = d.name;
     const titleEl = document.getElementById('char-title');
     titleEl.textContent = '称号：' + (d.currentTitle || '无') + '（点击切换）';
     titleEl.onclick = () => this.openTitlePanel();
