@@ -229,16 +229,27 @@ const UI = {
       list.innerHTML = '<div style="color:#90a4ae;font-size:12px;grid-column:1/3">背包空</div>';
     }
     entries.forEach(([name, cnt]) => {
-      const div = document.createElement('div');
-      div.className = 'bag-item';
-      const isPill = name === '属性丹';
-      if(isPill) div.classList.add('pill');
-      div.innerHTML = `<span class="name">${name}</span><span class="cnt">×${cnt}</span>`;
-      if(isPill){
-        div.onclick = () => this.openAttrPillDialog();
-      }
-      list.appendChild(div);
-    });
+  const div = document.createElement('div');
+  div.className = 'bag-item';
+  const isPill = name === '属性丹';
+  const isBook = name.includes('残章') || name.includes('秘籍') || name.includes('宝典');
+  if(isPill || isBook) div.classList.add('pill');
+  div.innerHTML = `<span class="name">${name}</span><span class="cnt">×${cnt}</span>`;
+  
+  if(isPill){
+    div.onclick = () => this.openAttrPillDialog();
+  } else if(isBook){
+    div.onclick = () => {
+       const cat = name.replace('残章','').replace('秘籍','').replace('宝典','');
+       const kind = name.replace(cat,'');
+       const r = Player.useBook(cat, kind);
+       UI.showToast(r.msg);
+       this.openBag();
+       UI.updateHUD();
+    };
+  }
+  list.appendChild(div);
+});
 
     // 背包满提示
     document.getElementById('bag-full-tip').style.display =
