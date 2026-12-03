@@ -586,10 +586,10 @@ const Player = {
     const candidates = Object.values(d.skills).filter(sk => sk.tier < 5 && sk.prof > 0);
     if(candidates.length > 0){
       const sk = candidates[Math.floor(Math.random()*candidates.length)];
-      const lost = Math.floor(sk.prof * 0.03);
+      const lost = Math.floor(sk.prof * 0.01);
       sk.prof = Math.max(0, sk.prof - lost);
     }
-    this.loseXpPercent(0.05);
+    this.loseXpPercent(0.02);
     this.save();
   },
 
