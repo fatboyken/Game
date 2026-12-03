@@ -126,6 +126,8 @@ const Game = {
   },
 
   onPlayerDeath(){
+     const d = Player.data;
+    d.waveCount = 0; // 【新增這行】死亡時波次歸零
     UI.showToast('你被打倒，真气受损，传回门派区');
     setTimeout(() => {
       GameMap.enterSect();
